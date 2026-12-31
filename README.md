@@ -1,23 +1,67 @@
-# Nexora AI
+# NEXORA AI
 
-A local-first multi-agent dialogue workspace. Assign a strategist, critic and reviewer to a task. Run one to three rounds and export the conversation as JSON.
+Let several AI models work on one task. They propose, criticise and revise, and NEXORA keeps a list of what they agree on, still dispute or cannot verify.
 
-## Quick start
-Open `index.html` in your browser for manual relay mode. Copy the generated prompt into your existing AI chat, paste the reply back, and proceed to the next agent. No provider credentials are stored.
+![A finished discussion with progress and claims](docs/session.png)
 
-For automatic local model mode (optional):
-1. Install Ollama from https://ollama.com/ and download a local model, e.g. `ollama pull qwen2.5:3b`.
-2. Run `python server.py` (Python 3).
-3. Open http://127.0.0.1:8765 and select Ollama mode. Enter locally installed model names.
+*The screenshot shows test data, not output of a real model.*
 
-No commercial API is called. The server binds to loopback and accepts requests only from its own origin. Cancel stops the UI and client request; an already-running local generation may finish on the model server.
+NEXORA runs on your computer. It uses connections you already have: local models through Ollama, your ChatGPT plan through the official Codex CLI, Claude through the official Claude Code CLI, or any chat by copy and paste.
 
-## Limitations
-The available local modes are independent of commercial subscriptions. Live ChatGPT/Claude/Gemini OAuth and APIs are not implemented. Manual responses are user-provided. Models can be wrong, prior replies are untrusted context, and independent verification remains necessary. The app does not store sessions between reloads. Share only information you are authorized to send to each provider.
+## Start
 
-## Roadmap
-- Official subscription authentication where permitted, with no paid fallback.
-- Model discovery, session storage, and integration tests.
-- Configurable roles, accessibility and provider-error handling.
+You need Python 3.10 or newer. There is nothing to install.
 
-MIT license.
+```sh
+python server.py
+```
+
+Open the address it prints, describe a task and choose a connection for each agent.
+
+Without Python you can open `index.html` and carry prompts and answers by hand between any chats.
+
+## Connections
+
+| Connection | Set up | What it uses |
+|---|---|---|
+| Any chat, by hand | Nothing | Whatever the chat uses |
+| Ollama | Install [Ollama](https://ollama.com/), then `ollama pull <model>` | Your computer |
+| ChatGPT plan | `npm install -g @openai/codex`, then `codex login` | The Codex allowance of your ChatGPT plan |
+| Claude API credits | Install Claude Code, set `ANTHROPIC_API_KEY`, start with `--claude-credits 20` | API credits, with a monthly limit you set |
+| Claude plan | Install and sign in to Claude Code, start with `--claude-plan` | Your Claude plan limits. Read the note on permission first |
+
+NEXORA never asks for a password or token, and never changes to another billing source on its own. **Read [docs/PROVIDERS.md](docs/PROVIDERS.md) before you connect a paid account.** It explains what each provider allows and how to rule out extra charges.
+
+## What it does
+
+- **Two to five agents**, each with its own role, instruction, connection and model. Four role presets: debate, code review, fact check, decision.
+- **Claims list.** Agents mark statements as agreed, disputed or unverified, so disagreements stay visible.
+- **Independent first round.** Optionally, agents answer before they see each other, so the first answer does not steer the rest.
+- **Early finish** when nothing is disputed at the end of a round.
+- **No lost work.** If a model fails or a limit is reached, earlier answers stay. Continue later, or answer that turn by hand.
+- **Real stop.** Stopping ends the process or the local generation.
+- **Sessions** stay in your browser and can be saved as Markdown or JSON.
+
+## Limits
+
+- Models can agree and still be wrong. "Agreed" is the opinion of the last model that spoke, not a verified fact.
+- Agents cannot browse the web, read files or run code. Paste what they need into the task.
+- Small local models do not always follow the format of the claims list.
+- NEXORA has been tested with stand-ins for all providers, and with the real Codex CLI and Claude Code up to the sign-in step. If a new CLI version changes its behaviour, please report it.
+
+## Project layout
+
+| Path | Purpose |
+|---|---|
+| `server.py` | Local web server |
+| `providers.py` | Ollama, Codex CLI and Claude Code connections |
+| `js/orchestrator.js` | Turn order, prompts, claims, session files |
+| `js/app.js`, `index.html` | Interface |
+
+## Contributing
+
+See [CONTRIBUTING.md](CONTRIBUTING.md) and [SECURITY.md](SECURITY.md). Ideas for next steps: streaming answers, OpenAI's sign-in flow for open-source apps, attaching files, a quality comparison between one model and a discussion.
+
+NEXORA is an independent project. It is not affiliated with or endorsed by OpenAI, Anthropic or Ollama.
+
+[MIT](LICENSE). The Onest typeface uses the [SIL Open Font License](fonts/OFL.txt).
