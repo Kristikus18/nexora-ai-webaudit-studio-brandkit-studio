@@ -6,7 +6,7 @@ Audit a web page, a whole site or an HTML file for search visibility, accessibil
 
 ## Start
 
-You need [Node.js](https://nodejs.org/) 22.22.2 or newer.
+You need [Node.js](https://nodejs.org/) 22.22.2 or newer. Download a [release](https://github.com/Kristikus18/nexora-ai-webaudit-studio-brandkit-studio/releases) or clone the repository, then run this in the `webaudit-studio` folder:
 
 ```sh
 npm install
@@ -31,15 +31,15 @@ Without Node.js you can still open `index.html` and audit pasted HTML source.
 ## Command line
 
 ```sh
-npx webaudit https://example.com --pages 10 --links --out report.html
-npx webaudit https://example.com --render --baseline last.json --fail-under 80
-npx webaudit page.html
+node bin/webaudit.js https://example.com --pages 10 --links --out report.html
+node bin/webaudit.js https://example.com --render --baseline last.json --fail-under 80
+node bin/webaudit.js page.html
 ```
 
-`npx webaudit --help` lists every option. The exit code is 1 when a page scores below `--fail-under`, so a build can stop on a regression:
+`node bin/webaudit.js --help` lists every option. The exit code is 1 when a page scores below `--fail-under`, so a build can stop on a regression. WebAudit is not published on npm, so do not run `npx webaudit` outside this folder; check out this repository in the build instead:
 
 ```yaml
-- run: npx webaudit http://localhost:3000 --allow-private --fail-under 85
+- run: node webaudit-studio/bin/webaudit.js http://localhost:3000 --allow-private --fail-under 85
 ```
 
 ## The score
@@ -58,7 +58,7 @@ The score is a way to order your work. It is not a Lighthouse score or a ranking
 
 ## Safety
 
-The server listens on `127.0.0.1` and answers only its own page. Private network addresses are blocked, also after redirects and DNS changes. To audit a development site, start with `npm start -- --allow-private`. See [SECURITY.md](SECURITY.md).
+The server listens on `127.0.0.1` and answers only its own page. Private network addresses are blocked, also after redirects and DNS changes, and also for everything a page loads in a rendered audit. Rendered audits use Chromium's sandbox. It does not start as root; `--no-sandbox` turns it off, for disposable containers only. To audit a development site, start with `npm start -- --allow-private`. See [SECURITY.md](SECURITY.md).
 
 ## Project layout
 

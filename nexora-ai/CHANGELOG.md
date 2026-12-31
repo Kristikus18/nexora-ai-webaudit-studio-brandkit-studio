@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.2.0
+## 0.2.0 (2026-12-31)
 
 ### Added
 - ChatGPT plan through Codex CLI, Claude API credits with a monthly limit, and optional Claude plan limits through Claude Code

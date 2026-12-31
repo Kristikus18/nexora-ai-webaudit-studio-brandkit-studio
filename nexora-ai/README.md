@@ -10,7 +10,7 @@ NEXORA runs on your computer. It uses connections you already have: local models
 
 ## Start
 
-You need Python 3.10 or newer. There is nothing to install.
+You need Python 3.10 or newer. There is nothing to install. Download a [release](https://github.com/Kristikus18/nexora-ai-webaudit-studio-brandkit-studio/releases) or clone the repository, then run this in the `nexora-ai` folder:
 
 ```sh
 python server.py
@@ -39,7 +39,7 @@ NEXORA never asks for a password or token, and never changes to another billing 
 - **Independent first round.** Optionally, agents answer before they see each other, so the first answer does not steer the rest.
 - **Early finish** when nothing is disputed at the end of a round.
 - **No lost work.** If a model fails or a limit is reached, earlier answers stay. Continue later, or answer that turn by hand.
-- **Real stop.** Stopping ends the process or the local generation.
+- **Real stop.** Stopping ends the command-line process at once. Ollama stops at its next token.
 - **Sessions** stay in your browser and can be saved as Markdown or JSON.
 
 ## Limits

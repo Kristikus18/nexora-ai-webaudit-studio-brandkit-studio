@@ -33,7 +33,7 @@ Anthropic asks developers who build on its agent tools to use API keys. Max plan
 3. Create an API key there and set `ANTHROPIC_API_KEY` in the terminal. Do not put it into a file of this project.
 4. Start with a monthly limit: `python server.py --claude-credits 20`.
 
-NEXORA cannot see whether a credit was included or bought. Its own limit is a second safeguard: it records the cost that Claude Code reports in `~/.nexora/claude-credits.json`, allows at most $0.50 per answer, and stops at your monthly limit. Claude Code checks the limit between model calls, so one long answer can exceed it slightly. A stopped answer is counted at the full $0.50.
+NEXORA cannot see whether a credit was included or bought. Its own limit is a second safeguard: it records the cost that Claude Code reports in `~/.nexora/claude-credits.json`, allows at most $0.50 per answer, and stops at your monthly limit. Claude Code checks the limit between model calls, so one long answer can exceed it slightly. A stopped answer is counted at the full $0.50. Run only one NEXORA with credits at a time, because two could write the record in the same moment.
 
 Sources: [monthly API credits](https://support.claude.com/en/articles/17154008-monthly-api-credits-for-max-ultra-and-team-plans), [Agent SDK and plans](https://support.claude.com/en/articles/15036540-use-the-claude-agent-sdk-with-your-claude-plan).
 
