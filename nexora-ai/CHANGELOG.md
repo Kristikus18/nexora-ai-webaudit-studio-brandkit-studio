@@ -14,6 +14,8 @@
 - Session files have a versioned format. Files from 0.1 can be opened
 
 ### Fixed
+- A turn that was stopped before its process started could still run and book part of the Claude budget
+- A Claude turn that ended in the next month was corrected in the wrong month, which left a negative total
 - A request over the size limit could end in a dropped connection instead of an error message
 - The page opened under `localhost`, but every request was refused
 - Ollama dropped the start of long prompts without a message, and answers were cut at 1200 tokens

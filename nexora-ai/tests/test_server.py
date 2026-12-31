@@ -123,6 +123,93 @@ class CLIProviders(unittest.TestCase):
             self.assertIn("npm install", p.ClaudePlan().describe()["detail"])
 
 
+class Billing(unittest.TestCase):
+    """Booking rules. No process is started, so these tests run on every system."""
+
+    PAID = {"result": "Answer", "subtype": "success", "total_cost_usd": 0.1}
+
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.c = p.ClaudeCredits(p.Ledger(Path(tmp.name) / "ledger.json", 5))
+        self.cancel, self.now = threading.Event(), "2026-12"
+        for target, name, value in ((self.c, "status", lambda: {"ready": True}), (p.Ledger, "month", lambda: self.now), (self.c, "_env", dict),
+                                    (p.shutil, "which", lambda name: name)):
+            patch = mock.patch.object(target, name, side_effect=value)
+            setattr(self, name, patch.start())
+            self.addCleanup(patch.stop)
+
+    def record(self):
+        return self.c.ledger._read()
+
+    def test_cancelled_before_the_start_books_nothing(self):
+        self.cancel.set()
+        with mock.patch.object(self.c, "_run") as run, self.assertRaises(p.Cancelled):
+            self.c.generate("x", "", self.cancel)
+        run.assert_not_called()
+        self.status.assert_not_called()
+        self.assertEqual(self.record(), {})
+
+    def test_cancelled_during_the_status_check_books_nothing(self):
+        self.status.side_effect = lambda: self.cancel.set() or {"ready": True}
+        with mock.patch.object(self.c, "_run") as run, self.assertRaises(p.Cancelled):
+            self.c.generate("x", "", self.cancel)
+        run.assert_not_called()
+        self.assertEqual(self.record(), {})
+
+    def test_cancelled_after_booking_starts_no_process_and_returns_the_booking(self):
+        add = self.c.ledger.add
+        with mock.patch.object(self.c.ledger, "add", side_effect=lambda *a: (add(*a), self.cancel.set())), \
+                mock.patch.object(p.subprocess, "Popen") as popen, self.assertRaises(p.Cancelled):
+            self.c.generate("x", "", self.cancel)
+        popen.assert_not_called()
+        self.assertEqual(self.record(), {"2026-12": 0.0})
+
+    def test_a_cli_that_cannot_start_returns_the_booking(self):
+        with mock.patch.object(p.subprocess, "Popen", side_effect=OSError(8, "Exec format error")), self.assertRaisesRegex(p.ProviderError, "Could not start"):
+            self.c.generate("x", "", self.cancel)
+        self.assertEqual(self.record(), {"2026-12": 0.0})
+
+    def test_waiting_turn_can_be_cancelled(self):
+        result = []
+
+        def turn():
+            try:
+                self.c.generate("x", "", self.cancel)
+            except p.Cancelled:
+                result.append("cancelled")
+        with self.c.ledger.lock, mock.patch.object(self.c, "_run") as run:
+            thread = threading.Thread(target=turn)
+            thread.start()
+            self.cancel.set()
+            thread.join(3)
+            self.assertEqual(result, ["cancelled"], "does not wait for the other turn")
+            run.assert_not_called()
+        self.assertTrue(self.c.ledger.lock.acquire(timeout=1), "the lock is free again")
+        self.c.ledger.lock.release()
+
+    def test_turn_across_a_month_boundary_stays_in_one_month(self):
+        def run(*_):
+            self.now = "2027-01"
+            return self.PAID
+        with mock.patch.object(self.c, "_run", side_effect=run):
+            self.c.generate("x", "", self.cancel)
+        self.assertEqual(self.record(), {"2026-12": 0.1})
+        self.assertEqual(self.c.ledger.spent(), 0.0)
+
+    def test_stopped_turn_across_a_month_boundary_keeps_its_booking(self):
+        def run(*_):
+            self.now = "2027-01"
+            raise p.Cancelled()
+        with mock.patch.object(self.c, "_run", side_effect=run), self.assertRaises(p.Cancelled):
+            self.c.generate("x", "", self.cancel)
+        self.assertEqual(self.record(), {"2026-12": 0.5})
+
+    def test_negative_total_in_an_old_record_does_not_raise_the_limit(self):
+        self.c.ledger.path.write_text('{"2026-12": -0.4}')
+        self.assertEqual(self.c.ledger.spent(), 0.0)
+
+
 class RealCodexContract(unittest.TestCase):
     """Checks our flags against the installed Codex CLI. Signed out, so nothing is sent to a model."""
 

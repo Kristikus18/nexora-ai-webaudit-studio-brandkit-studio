@@ -29,10 +29,17 @@ SYSTEM = "You are one participant in a structured discussion. Answer with text o
 class ProviderError(Exception):
     """An expected failure with a message meant for the user."""
 
+    started = True  # False when no process was started, so nothing can have been spent
+
 
 class Cancelled(ProviderError):
     def __init__(self):
         super().__init__("Stopped")
+
+
+def before_start(error: ProviderError) -> ProviderError:
+    error.started = False
+    return error
 
 
 def clean_env(**keep: str) -> dict:
@@ -51,11 +58,13 @@ def clean_env(**keep: str) -> dict:
 def run_cli(args: list, stdin: str, env: dict, cancel: threading.Event, timeout: float = TURN_TIMEOUT):
     """Run a CLI in an empty directory; return (exit code, stdout, stderr)."""
     with tempfile.TemporaryDirectory(prefix="nexora-", ignore_cleanup_errors=True) as cwd:
+        if cancel.is_set():
+            raise before_start(Cancelled())
         kwargs = {"creationflags": subprocess.CREATE_NEW_PROCESS_GROUP} if os.name == "nt" else {"start_new_session": True}
         try:
             proc = subprocess.Popen(args, cwd=cwd, env=env, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE, **kwargs)
         except OSError as error:
-            raise ProviderError(f"Could not start {Path(args[0]).name}: {error.strerror or error}") from error
+            raise before_start(ProviderError(f"Could not start {Path(args[0]).name}: {error.strerror or error}")) from error
         result = {}
 
         def talk():
@@ -135,6 +144,8 @@ class Ollama(Provider):
     def generate(self, prompt, model, cancel):
         if not model:
             raise ProviderError("Choose an installed Ollama model")
+        if cancel.is_set():
+            raise Cancelled()
         # num_ctx is explicit because Ollama otherwise drops the start of long prompts without an error.
         body = {"model": model, "stream": True, "options": {"num_ctx": self.context},
                 "messages": [{"role": "system", "content": SYSTEM}, {"role": "user", "content": prompt}]}
@@ -297,7 +308,8 @@ class Ledger:
             return {}
         try:
             data = json.loads(self.path.read_text("utf-8"))
-            return {str(k): float(v) for k, v in data.items()}
+            # A negative total would raise the limit of that month.
+            return {str(k): 0.0 if float(v) < 0 else float(v) for k, v in data.items()}
         except (OSError, ValueError, AttributeError, TypeError) as error:
             # Unknown spending counts as a spent budget.
             raise ProviderError(f"Cannot read the spending record {self.path}. Check or delete the file") from error
@@ -306,12 +318,13 @@ class Ledger:
     def month() -> str:
         return _dt.datetime.now(_dt.timezone.utc).strftime("%Y-%m")
 
-    def spent(self) -> float:
-        return self._read().get(self.month(), 0.0)
+    def spent(self, month: str | None = None) -> float:
+        return self._read().get(month or self.month(), 0.0)
 
-    def add(self, amount: float) -> None:
+    def add(self, amount: float, month: str) -> None:
+        """`month` is required: a correction belongs to the month of its booking, even after midnight on the 1st."""
         data = self._read()
-        data[self.month()] = round(data.get(self.month(), 0.0) + amount, 6)
+        data[month] = round(data.get(month, 0.0) + amount, 6)
         self.path.parent.mkdir(parents=True, exist_ok=True)
         temp = self.path.with_suffix(".tmp")
         temp.write_text(json.dumps(data, indent=1), "utf-8")
@@ -341,17 +354,34 @@ class ClaudeCredits(_Claude):
         return {"ready": ready, "detail": f"${spent:.2f} of ${self.ledger.limit:.2f} used this month" + ("" if ready else ". Limit reached"), "models": ["opus", "sonnet", "haiku"]}
 
     def generate(self, prompt, model, cancel):
-        with self.ledger.lock:  # one paid request at a time, so that totals stay right
+        while not self.ledger.lock.acquire(timeout=0.2):  # one paid request at a time, so that totals stay right
+            if cancel.is_set():
+                raise before_start(Cancelled())
+        try:
+            if cancel.is_set():
+                raise before_start(Cancelled())
             status = self.status()
             if not status["ready"]:
                 raise ProviderError(status["detail"])
-            cap = min(self.TURN_CAP, self.ledger.limit - self.ledger.spent())
+            if cancel.is_set():  # the status check starts a process and can take a while
+                raise before_start(Cancelled())
+            month = self.ledger.month()
+            cap = min(self.TURN_CAP, self.ledger.limit - self.ledger.spent(month))
+            if cap < 0.0001:  # would be passed on as a budget of zero
+                raise ProviderError("The monthly limit is reached")
             # Book the most this turn may cost, then correct it. A turn that is stopped
             # or crashes never reports its cost, so it stays booked at the maximum.
-            self.ledger.add(cap)
-            data = self._run(prompt, model, cancel, ("--max-budget-usd", f"{cap:.4f}"))
+            self.ledger.add(cap, month)
+            try:
+                data = self._run(prompt, model, cancel, ("--max-budget-usd", f"{cap:.4f}"))
+            except ProviderError as error:
+                if not error.started:
+                    self.ledger.add(-cap, month)
+                raise
             cost = data.get("total_cost_usd")
             if isinstance(cost, bool) or not isinstance(cost, (int, float)) or cost < 0:
                 raise ProviderError(f"Claude Code reported no cost, so ${cap:.2f} was counted")
-            self.ledger.add(cost - cap)
+            self.ledger.add(cost - cap, month)
             return {**self._result(data, model), "cost": cost}
+        finally:
+            self.ledger.lock.release()
