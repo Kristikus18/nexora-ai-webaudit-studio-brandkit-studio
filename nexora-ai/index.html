@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' file:; style-src 'self' file:; font-src 'self' file:; connect-src 'self'; img-src data:; base-uri 'none'; form-action 'none'">
+<title>NEXORA AI: structured discussions between AI models</title>
+<meta name="description" content="Let several AI models propose, criticise and revise an answer, and see which claims are still disputed. Runs on your own computer.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%231c1735'/%3E%3Cpath d='M7 8h8v16H7z' fill='%23b3a1ff'/%3E%3Cpath d='M17 8h8v7h-8z' fill='%23ffa477'/%3E%3Cpath d='M17 17h8v7h-8z' fill='%237cc4f0'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="css/app.css">
+</head>
+<body>
+<header class="top"><b>NEXORA AI</b>
+  <select id="saved" aria-label="Saved sessions" hidden></select>
+  <button id="import" type="button">Open file</button><button id="new" type="button" hidden>New session</button><input id="file" type="file" accept=".json,application/json" hidden>
+</header>
+<main>
+  <section id="setup">
+    <h1>Let models check each other’s work</h1>
+    <p class="lead">Give two to five models different roles. They answer in turn, criticise earlier answers, and keep a list of what they still dispute.</p>
+    <div class="setup">
+      <div>
+        <label for="task">Task</label>
+        <textarea id="task" placeholder="Example: Review my plan to move a small shop from WooCommerce to Shopify. What would you change?"></textarea>
+        <div class="rules">
+          <label class="n">Rounds <select id="rounds"><option>1</option><option selected>2</option><option>3</option><option>4</option><option>5</option></select> <span id="turns" class="small"></span></label>
+          <label><input type="checkbox" id="blind"> <span>Independent first round. Agents answer before they see each other, so the first answer does not steer the rest.</span></label>
+          <label><input type="checkbox" id="early" checked> <span>Finish early when nothing is disputed at the end of a round.</span></label>
+        </div>
+        <button class="main" id="start" type="button">Start discussion</button>
+      </div>
+      <div>
+        <h2>Agents</h2>
+        <div class="presets" id="presets" role="group" aria-label="Role presets"></div>
+        <div id="agents"></div>
+        <div class="row"><button id="add" type="button">Add agent</button><button id="refresh" class="quiet" type="button">Check connections again</button></div>
+      </div>
+    </div>
+  </section>
+  <div id="status" role="status"></div>
+  <section id="session" class="session" hidden aria-label="Discussion">
+    <div>
+      <h1 class="sr">Discussion</h1><div class="taskbox"><p id="s-task" tabindex="0" role="group" aria-label="Task"></p></div>
+      <div id="transcript"></div>
+      <div id="relay" class="relay" hidden>
+        <h2 id="relay-title"></h2>
+        <ol><li><label for="prompt">Copy this prompt into the chat of your choice</label><textarea id="prompt" readonly></textarea><button id="copy" type="button">Copy prompt</button></li>
+        <li><label for="answer">Paste the answer</label><textarea id="answer"></textarea><button id="submit" class="main" type="button">Add answer</button></li></ol>
+      </div>
+      <div class="row" id="controls"><button id="stop" type="button">Stop</button><button id="resume" class="main" type="button" hidden>Continue</button><button id="manual" type="button" hidden>Answer this turn by hand</button><button id="undo" type="button" hidden>Remove last answer</button></div>
+    </div>
+    <aside class="rail" aria-label="Session overview">
+      <div><h2>Progress</h2><table class="grid" id="grid"></table><p class="small" id="usage"></p></div>
+      <div><h2>Claims</h2><p class="small" id="claims-by"></p><ul class="claims" id="claims"></ul></div>
+      <div><h2>Save session</h2><div class="row" id="exports"><button type="button" data-format="md">Markdown</button><button type="button" data-format="json">JSON</button><button type="button" id="delete" class="quiet">Delete from browser</button></div></div>
+    </aside>
+  </section>
+</main>
+<footer>Models can agree and still be wrong. Check important statements yourself, and share only what you may send to each provider.</footer>
+<script src="js/orchestrator.js"></script><script src="js/app.js"></script>
+</body>
+</html>
