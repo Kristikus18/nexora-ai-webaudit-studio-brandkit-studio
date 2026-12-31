@@ -114,6 +114,8 @@
 
   const LANG = /^[a-z]{2,3}(-[a-z]{4})?(-([a-z]{2}|\d{3}))?(-[a-z0-9]{4,8})*$/i;
   const VAGUE_LINK = /^(click here|here|read more|more|learn more|link|this|details|тут|тиць|докладніше|детальніше|читати далі|mehr|hier|weiterlesen)$/i;
+  /** Browsers skip scripts with any other type. Consent tools and lazy loaders use that to hold scripts back. Modules never block. */
+  const runsAsClassicScript = (s) => !s.hasAttribute('nomodule') && /^$|^(application|text)\/(x-)?(java|ecma)script$|^text\/(javascript1\.[0-5]|jscript|livescript)$/i.test((attr(s, 'type') || '').trim());
   const ROLES = new Set(('alert alertdialog application article banner blockquote button caption cell checkbox code columnheader combobox complementary contentinfo definition deletion dialog directory document emphasis feed figure form generic grid gridcell group heading img image insertion link list listbox listitem log main marquee math menu menubar menuitem menuitemcheckbox menuitemradio meter navigation none note option paragraph presentation progressbar radio radiogroup region row rowgroup rowheader scrollbar search searchbox separator slider spinbutton status strong subscript suggestion superscript switch tab table tablist tabpanel term textbox time timer toolbar tooltip tree treegrid treeitem').split(' '));
 
   /** Rules that need an HTTP response return "na" when a pasted document is audited. */
@@ -335,7 +337,7 @@
       run: (d) => { const els = all(d, 'img').filter((i) => !isHidden(i)); if (!els.length) return na('No images'); const bad = els.filter((i) => !(attr(i, 'width') && attr(i, 'height')) && !/aspect-ratio|height\s*:/i.test(attr(i, 'style') || '')); return bad.length ? warn(`${bad.length} of ${plural(els.length, 'image')} without width and height`, bad) : pass('Dimensions set'); } },
     { id: 'blocking-scripts', cat: 'tech', sev: 'low', title: 'Scripts that delay rendering',
       fix: 'Add defer or async to scripts in <head>.',
-      run: (d) => { if (!d.querySelector('script[src]')) return na('No external scripts'); const bad = all(d, 'head script[src]').filter((s) => !s.hasAttribute('async') && !s.hasAttribute('defer') && (attr(s, 'type') || '') !== 'module'); return bad.length ? warn(`${plural(bad.length, 'blocking script')} in <head>`, bad) : pass('None in <head>'); } },
+      run: (d) => { if (!d.querySelector('script[src]')) return na('No external scripts'); const bad = all(d, 'head script[src]').filter((s) => runsAsClassicScript(s) && !s.hasAttribute('async') && !s.hasAttribute('defer')); return bad.length ? warn(`${plural(bad.length, 'blocking script')} in <head>`, bad) : pass('None in <head>'); } },
     { id: 'html-weight', cat: 'tech', sev: 'low', title: 'HTML size',
       fix: 'Remove inlined data and unused markup from the document.',
       run: (d, c) => (!c.bytes ? na('Size unknown') : c.bytes > 500000 ? warn(`${Math.round(c.bytes / 1024)} KB before compression`) : pass(`${Math.round(c.bytes / 1024)} KB before compression`)) },

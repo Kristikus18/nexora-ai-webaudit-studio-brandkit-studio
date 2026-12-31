@@ -17,6 +17,7 @@
 - A failed critical check caps the score at 49
 
 ### Fixed
+- Scripts held back by a consent tool or lazy loader were reported as delaying the page
 - A page with `noindex`, blocked zoom, an unnamed link and an unnamed button scored 100%
 - Submit buttons were reported as fields without a label
 - `aria-labelledby` pointing to a missing id counted as a label

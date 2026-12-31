@@ -149,3 +149,10 @@ test('options that switch protection off are announced, one by one and together'
     try { assert.equal((await (await fetch(root + '/api/info')).json()).risks.length, count); } finally { api.closeAllConnections(); api.close(); }
   }
 });
+
+test('only scripts that the browser runs count as delaying the page', () => {
+  const { auditHtml } = require('../server/audit.js');
+  const status = (tag) => auditHtml(`<!doctype html><html lang="en"><head><title>Scripts</title>${tag}</head><body></body></html>`).findings.find((f) => f.id === 'blocking-scripts').status;
+  for (const a of ['', 'type=""', 'type="text/javascript"', 'type="Application/JavaScript"', 'type=" text/javascript "']) assert.equal(status(`<script src="a.js" ${a}></script>`), 'warn', a);
+  for (const a of ['async', 'defer', 'type="module"', 'nomodule', 'type="text/plain"', 'type="o/js-lzls"', 'type="text/javascript-blocked"', 'type="application/json"']) assert.equal(status(`<script src="a.js" ${a}></script>`), 'pass', a);
+});
