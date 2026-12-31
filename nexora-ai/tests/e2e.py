@@ -67,7 +67,7 @@ with sync_playwright() as pw:
             assert not bad, (label, bad)
 
     page.goto(url)
-    page.wait_for_function("document.querySelectorAll('.agent select')[0].options.length === 4")
+    page.wait_for_function("() => document.querySelectorAll('.agent select')[0].options.length === 4")
     for i, provider in enumerate(("codex", "claude-credits", "ollama")):
         page.locator(".agent").nth(i).locator("select").first.select_option(provider)
     assert page.locator(".agent").nth(2).locator("select").nth(1).input_value() == "tiny:1b"
@@ -103,7 +103,7 @@ with sync_playwright() as pw:
 
     page.click("#new")
     cli.set(fail="You've hit your usage limit.")
-    page.wait_for_function("document.querySelectorAll('.agent').length === 3")
+    page.wait_for_function("() => document.querySelectorAll('.agent').length === 3")
     for i, provider in enumerate(("ollama", "codex", "manual")):
         page.locator(".agent").nth(i).locator("select").first.select_option(provider)
     page.fill("#task", "Second task")
@@ -114,7 +114,7 @@ with sync_playwright() as pw:
     page.click("#manual")
     page.fill("#answer", EVIL)
     page.click("#submit")
-    page.wait_for_function("document.querySelector('#relay-title').textContent.startsWith('Reviewer')")
+    page.wait_for_function("() => document.querySelector('#relay-title').textContent.startsWith('Reviewer')")
     assert EVIL in page.input_value("#prompt")
     page.fill("#answer", "- [AGREED] done")
     page.click("#submit")

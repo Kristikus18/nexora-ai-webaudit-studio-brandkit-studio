@@ -47,6 +47,7 @@ NEXORA never asks for a password or token, and never changes to another billing 
 - Models can agree and still be wrong. "Agreed" is the opinion of the last model that spoke, not a verified fact.
 - Agents cannot browse the web, read files or run code. Paste what they need into the task.
 - Small local models do not always follow the format of the claims list.
+- The command-line connections have not been tested on Windows.
 - NEXORA has been tested with stand-ins for all providers, and with the real Codex CLI and Claude Code up to the sign-in step. If a new CLI version changes its behaviour, please report it.
 
 ## Project layout
