@@ -19,6 +19,7 @@ button{border:1px solid var(--line);background:none;border-radius:7px;padding:9p
 .options input[type=checkbox]{width:18px;height:18px;accent-color:#7fd1c5}
 .text{background:none;border:0;padding:4px 0;text-decoration:underline;text-underline-offset:3px;font-weight:500}
 .offline{margin-top:14px;color:var(--slab-muted);max-width:70ch}.offline code{color:#fff}
+.risks{background:#ffd76a;color:#2b1d00;border-radius:10px;padding:14px 18px;margin-bottom:28px;font-size:16px}.risks h2{font-size:18px}.risks ul{margin:6px 0;padding-left:20px}.risks li+li{margin-top:4px}.risks code{font-weight:700;white-space:nowrap}
 .paste{padding:22px 0;border-bottom:1px solid var(--line)}.paste label{font-weight:650;display:block;margin-bottom:8px}
 textarea{width:100%;min-height:170px;border:1px solid var(--line);border-radius:7px;background:var(--soft);padding:12px;font:14px/1.5 ui-monospace,monospace}
 .row{display:flex;flex-wrap:wrap;gap:10px;margin-top:12px;align-items:center}

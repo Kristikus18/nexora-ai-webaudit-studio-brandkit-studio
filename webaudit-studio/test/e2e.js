@@ -79,6 +79,17 @@ const ROOT = path.join(__dirname, '..');
       assert.equal(find(src, 'img-alt').status, 'na'); assert.equal(find(dom, 'img-alt').status, 'fail');
       const [home] = (await auditUrl(base + '/', { ...o, render: true })).reports; assert.equal(find(home, 'axe-color-contrast').status, 'fail'); assert.deepEqual(home.notes, []);
     });
+    await step('switched-off protection is visible on the page', async () => {
+      for (const [settings, flags] of [[{}, []], [{ allowPrivate: true, useProxy: true, noSandbox: true }, ['--allow-private', '--use-proxy', '--no-sandbox']]]) {
+        const other = createServer(settings), at = await listen(other);
+        try {
+          await page.goto(at); await page.waitForFunction(() => document.activeElement.id === 'url');
+          assert.equal(await page.isVisible('#risks'), flags.length > 0); assert.deepEqual(await page.locator('#risk-list code').allInnerTexts(), flags);
+          for (const colorScheme of ['light', 'dark']) { await page.emulateMedia({ colorScheme }); await axe('risks ' + colorScheme); }
+          if (process.env.SHOT && flags.length) await page.screenshot({ path: process.env.SHOT });
+        } finally { other.closeAllConnections(); other.close(); }
+      }
+    });
     await step('a rendered page cannot reach the local network', async () => {
       const hits = [], inside = http.createServer((q, r) => { hits.push(q.url); r.end('x'); }), at = new URL(await listen(inside));
       const outside = http.createServer((q, r) => {

@@ -162,6 +162,10 @@
   $('intro-rules').textContent = `${engine.RULES.length} checks in four groups: ${counts.join(', ')}.`;
   // Without the server only source audits work, so the address form disappears instead of looking broken.
   const offline = () => { $('offline').hidden = false; $('form').hidden = $('options').hidden = true; $('headline').textContent = 'Paste the page you want to check'; showPaste(true); $('source').focus(); };
+  const showRisks = (risks) => {
+    $('risks').hidden = !risks.length;
+    $('risk-list').replaceChildren(...risks.map((x) => { const li = document.createElement('li'), code = document.createElement('code'); code.textContent = x.flag; li.append(code, ' ' + x.text); return li; }));
+  };
   if (location.protocol === 'file:') offline();
-  else fetch('/api/info').then((r) => (r.ok ? r.json() : Promise.reject())).then((i) => { live = true; if (!i.render) $('render-label').hidden = true; $('url').focus(); }).catch(offline);
+  else fetch('/api/info').then((r) => (r.ok ? r.json() : Promise.reject())).then((i) => { live = true; showRisks(i.risks || []); if (!i.render) $('render-label').hidden = true; $('url').focus(); }).catch(offline);
 })();

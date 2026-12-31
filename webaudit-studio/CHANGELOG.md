@@ -10,6 +10,7 @@
 - HTML, PDF, Markdown and JSON reports next to CSV
 - Rendered pages run in Chromium's sandbox, and all their connections pass the same address checks
 - Comparison with the previous audit, filters, dark mode, phone layout
+- Warnings in the terminal and on the page for `--allow-private`, `--use-proxy` and `--no-sandbox`
 
 ### Changed
 - 43 checks instead of 9, weighted by severity

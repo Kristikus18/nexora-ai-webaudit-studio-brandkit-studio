@@ -60,6 +60,16 @@ The score is a way to order your work. It is not a Lighthouse score or a ranking
 
 The server listens on `127.0.0.1` and answers only its own page. Private network addresses are blocked, also after redirects and DNS changes, and also for everything a page loads in a rendered audit. Rendered audits use Chromium's sandbox. It does not start as root; `--no-sandbox` turns it off, for disposable containers only. To audit a development site, start with `npm start -- --allow-private`. See [SECURITY.md](SECURITY.md).
 
+### Options that switch protection off
+
+WebAudit warns about each of these at the start, and on the page for as long as the server runs.
+
+| Option | Risk | Use it for |
+|---|---|---|
+| `--allow-private` | Audited pages can reach your computer and local network | Your own development sites |
+| `--use-proxy` | Addresses are checked by name only, so a page may reach private systems behind the proxy | Networks that require a proxy with its own rules |
+| `--no-sandbox` | A malicious page could take over your user account | Disposable containers without data or credentials |
+
 ## Project layout
 
 | Path | Purpose |
@@ -67,7 +77,7 @@ The server listens on `127.0.0.1` and answers only its own page. Private network
 | `js/engine.js` | The checks. A pure function that runs in the browser and in Node.js |
 | `js/report.js` | Report formats |
 | `js/app.js`, `index.html` | Interface |
-| `server/` | Safe fetching, `robots.txt`, crawling, rendering, local server |
+| `server/` | Safe fetching, warnings, `robots.txt`, crawling, rendering, local server |
 | `bin/webaudit.js` | Command line |
 
 ## Contributing

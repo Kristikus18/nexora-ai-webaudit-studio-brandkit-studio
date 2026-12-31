@@ -6,6 +6,7 @@ const { parseArgs } = require('node:util');
 const engine = require('../js/engine.js');
 const report = require('../js/report.js');
 const { auditUrl, auditHtml } = require('../server/audit.js');
+const { warnRisks } = require('../server/risks.js');
 
 const HELP = `webaudit <url | file.html> [options]
 
@@ -16,9 +17,12 @@ const HELP = `webaudit <url | file.html> [options]
                       (.html, .md, .csv, .json). Repeat for several files
   --baseline <file>   Compare with an earlier .json report
   --fail-under <n>    Exit with code 1 if any page scores below n
-  --allow-private     Allow localhost and private network addresses
-  --use-proxy         Use HTTP_PROXY / HTTPS_PROXY from the environment
-  --no-sandbox        Render without Chromium's sandbox. Only for containers
+  --allow-private     Allow localhost and private network addresses.
+                      Audited pages can then reach your network too
+  --use-proxy         Use HTTP_PROXY / HTTPS_PROXY from the environment.
+                      Private addresses are then checked by name only
+  --no-sandbox        Render without Chromium's sandbox. A malicious page
+                      could take over your account. Only for containers
   --help, --version
 
 Exit codes: 0 finished, 1 score below --fail-under, 2 audit could not run`;
@@ -40,10 +44,11 @@ async function main() {
   if (limit !== null && !(limit >= 0 && limit <= 100)) throw new Error('--fail-under needs a number from 0 to 100');
   const baseline = o.baseline ? [].concat(JSON.parse(fs.readFileSync(o.baseline, 'utf8'))) : null;
 
-  const target = positionals[0];
+  const target = positionals[0], risky = { allowPrivate: o['allow-private'], useProxy: o['use-proxy'], noSandbox: o['no-sandbox'] };
+  warnRisks(risky);
   let reports;
   if (/^https?:\/\//i.test(target)) {
-    ({ reports } = await auditUrl(target, { maxPages: o.pages, checkLinks: o.links, render: o.render, allowPrivate: o['allow-private'], useProxy: o['use-proxy'], noSandbox: o['no-sandbox'] }, (e) => {
+    ({ reports } = await auditUrl(target, { maxPages: o.pages, checkLinks: o.links, render: o.render, ...risky }, (e) => {
       if (e.type === 'progress') process.stderr.write(`Auditing ${e.url}\n`);
       if (e.type === 'skipped') process.stderr.write(plain(`Skipped ${e.url}: ${e.reason}`) + '\n');
     }));

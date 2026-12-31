@@ -5,6 +5,7 @@ const path = require('node:path');
 const { VERSION } = require('../js/engine.js');
 const { auditUrl, MAX_PAGES } = require('./audit.js');
 const renderer = require('./render.js');
+const { activeRisks, warnRisks } = require('./risks.js');
 
 const ROOT = path.join(__dirname, '..');
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.woff2': 'font/woff2' };
@@ -21,7 +22,7 @@ function createServer(settings = {}) {
     const hosts = [`127.0.0.1:${port}`, `localhost:${port}`];
     // A foreign Host header means DNS rebinding; a foreign Origin means another website is calling.
     if (!hosts.includes(req.headers.host)) return json(403, { error: 'Unknown host' });
-    if (req.method === 'GET' && req.url === '/api/info') return json(200, { version: VERSION, render: renderer.available(), allowPrivate: !!settings.allowPrivate, maxPages: MAX_PAGES });
+    if (req.method === 'GET' && req.url === '/api/info') return json(200, { version: VERSION, render: renderer.available(), risks: activeRisks(settings), maxPages: MAX_PAGES });
     if (req.method === 'GET' || req.method === 'HEAD') {
       const file = STATIC.get(req.url.split('?')[0]);
       if (!file) return json(404, { error: 'Not found' });
@@ -50,9 +51,10 @@ function createServer(settings = {}) {
 
 if (require.main === module) {
   const { values } = require('node:util').parseArgs({ options: { port: { type: 'string', default: '8766' }, 'allow-private': { type: 'boolean' }, 'use-proxy': { type: 'boolean' }, 'no-sandbox': { type: 'boolean' } } });
-  createServer({ allowPrivate: values['allow-private'], useProxy: values['use-proxy'], noSandbox: values['no-sandbox'] }).listen(Number(values.port), '127.0.0.1', function () {
+  const settings = { allowPrivate: values['allow-private'], useProxy: values['use-proxy'], noSandbox: values['no-sandbox'] };
+  createServer(settings).listen(Number(values.port), '127.0.0.1', function () {
     console.log(`WebAudit Studio: http://127.0.0.1:${this.address().port}`);
-    if (values['allow-private']) console.log('Private addresses can be audited in this session.');
+    warnRisks(settings);
   });
 }
 module.exports = { createServer };

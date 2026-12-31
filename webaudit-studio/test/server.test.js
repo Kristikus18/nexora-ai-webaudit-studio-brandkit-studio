@@ -135,3 +135,17 @@ test('page text cannot break a Markdown table', () => {
   const r = auditHtml('<title>x</title>'); r.findings[0] = { ...r.findings[0], status: 'fail', detail: 'a \\| b | c' };
   assert.ok(report.toMarkdown(r).includes('a \\\\\\| b \\| c'));
 });
+
+test('options that switch protection off are announced, one by one and together', async () => {
+  const { activeRisks } = require('../server/risks.js'), page = path.join(__dirname, '../index.html');
+  const all = { allowPrivate: true, useProxy: true, noSandbox: true };
+  assert.deepEqual(activeRisks({}), []); assert.deepEqual(activeRisks(all).map((r) => r.flag), ['--allow-private', '--use-proxy', '--no-sandbox']);
+  const cli = (...args) => new Promise((ok) => execFile(process.execPath, [path.join(__dirname, '../bin/webaudit.js'), page, ...args], (e, out, err) => ok({ out, err })));
+  const [safe, ...risky] = await Promise.all([cli(), cli('--allow-private'), cli('--use-proxy'), cli('--no-sandbox'), cli('--allow-private', '--use-proxy', '--no-sandbox')]);
+  assert.doesNotMatch(safe.err, /WARNING/); assert.deepEqual(risky.map((r) => r.err.match(/WARNING --/g)?.length), [1, 1, 1, 3]);
+  assert.ok(risky.every((r) => !/WARNING/.test(r.out)), 'warnings stay out of the result');
+  for (const [settings, count] of [[{}, 0], [all, 3]]) {
+    const api = createServer(settings), root = await listen(api);
+    try { assert.equal((await (await fetch(root + '/api/info')).json()).risks.length, count); } finally { api.closeAllConnections(); api.close(); }
+  }
+});
