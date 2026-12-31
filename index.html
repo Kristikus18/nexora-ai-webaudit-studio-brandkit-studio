@@ -1,7 +1,57 @@
-<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline' 'self' file:; img-src 'none'; connect-src 'none'"><title>WebAudit Studio</title><link rel="stylesheet" href="theme.css"><style>:root{--bg:#f4f6f7;--surface:white;--ink:#192c32;--muted:#52666b;--border:#dce4e5;--accent:#126a63;--button:white;--good:#08795b;--bad:#a83d35}.score{font-size:48px;line-height:1;font-weight:750;color:#126a63}.meter{height:8px;border-radius:20px;background:#dce4e5;overflow:hidden;margin:12px 0 20px}.bar{height:100%;background:#126a63;width:0;transition:width .25s}.tag{font-size:12px;font-weight:700;float:right}</style>
-<main><header><b>WebAudit<span style="color:#126a63"> Studio</span></b><span class="chip">Private HTML audit</span></header><h1>Find the fixes that matter.</h1><p class="muted">Audit the HTML source of a page for basic on-page SEO and accessibility signals. No upload to a server.</p><div class="layout"><section class="panel"><h2>Page input</h2><label for="file">Choose an HTML file</label><input id="file" type="file" accept=".html,.htm,text/html"><label for="source">Or paste page source</label><textarea id="source" placeholder="<!doctype html>..."></textarea><div class="actions"><button id="audit">Run audit</button><button class="secondary" id="sample">Try sample</button></div><p class="status" id="status" role="status">Only source HTML is evaluated; no page rendering or live speed measurement.</p></section><section class="panel"><h2>Audit report</h2><div class="score" id="score">—</div><small id="summary">Waiting for source</small><div class="meter"><div class="bar" id="bar"></div></div><div class="list" id="checks"></div><div class="actions"><button class="secondary" id="download" disabled>Export CSV</button></div></section></div><footer>Checks are heuristics, not an SEO ranking forecast, Lighthouse report or WCAG certification. Empty decorative image alt text can be valid.</footer></main>
-<script>
-const $=id=>document.getElementById(id);let results=[];const clean=s=>(s||'').trim();const sample='<!doctype html><html lang="en"><head><title>Studio | Creative design</title><meta name="description" content="A small design studio offering custom visual identity, brand strategy, and responsive websites for independent businesses."><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="canonical" href="https://example.com/"></head><body><h1>Design for independent businesses</h1><h3>Our work</h3><img src="logo.png"><a href="/contact">Contact us</a></body></html>';
-$('file').onchange=async()=>{let f=$('file').files[0];if(f){if(f.size>2000000){$('status').textContent='File too large (maximum 2 MB).';return}$('source').value=await f.text()}};$('sample').onclick=()=>{$('source').value=sample;run()};$('audit').onclick=run;function run(){const src=$('source').value;if(!src.trim()||src.length>2000000){$('status').textContent='Supply HTML up to 2 MB.';return}const d=new DOMParser().parseFromString(src,'text/html');results=[];const add=(name,ok,detail)=>results.push({name,ok,detail});const title=clean(d.title),desc=clean(d.querySelector('meta[name="description" i]')?.content),h1=d.querySelectorAll('h1'),imgs=[...d.images],missing=imgs.filter(x=>!x.hasAttribute('alt')),empty=imgs.filter(x=>x.hasAttribute('alt')&&!clean(x.alt)),heads=[...d.querySelectorAll('h1,h2,h3,h4,h5,h6')].map(x=>Number(x.tagName[1]));let skips=heads.filter((x,i)=>i>0&&x>heads[i-1]+1).length;add('Page title',title.length>0,title?title+' ('+title.length+' characters)':'Missing title');add('Meta description',desc.length>0,desc?desc.length+' characters':'Missing description');add('Single H1',h1.length===1,h1.length+' H1 elements; one is a useful editorial convention');add('Heading hierarchy',skips===0,skips+' downward level skips');add('Image alt attributes',missing.length===0,missing.length+' missing of '+imgs.length+' images; '+empty.length+' empty (review decorative intent)');add('Document language',!!clean(d.documentElement.lang),d.documentElement.lang||'Missing lang attribute');add('Viewport',!!d.querySelector('meta[name="viewport" i]'),'Mobile viewport declaration');add('Canonical',!!clean(d.querySelector('link[rel="canonical" i]')?.getAttribute('href')),'Canonical declaration (not verified externally)');const inputs=[...d.querySelectorAll('input:not([type=hidden]),textarea,select')];const unlabeled=inputs.filter(x=>!x.labels?.length&&!x.getAttribute('aria-label')&&!x.getAttribute('aria-labelledby'));add('Form labels',unlabeled.length===0,unlabeled.length+' potentially unlabeled fields');const pass=results.filter(x=>x.ok).length;const percent=Math.round(pass/results.length*100);$('score').textContent=percent+'%';$('summary').textContent=pass+' of '+results.length+' checks passed';$('bar').style.width=percent+'%';$('checks').replaceChildren();for(const x of results){const e=document.createElement('article');e.className='item';const tag=document.createElement('span');tag.className='tag '+(x.ok?'good':'bad');tag.textContent=x.ok?'PASS':'REVIEW';const t=document.createElement('strong');t.textContent=x.name;const info=document.createElement('div');info.className='muted';info.textContent=x.detail;e.append(tag,t,info);$('checks').append(e)}$('status').textContent='Audit complete.';$('download').disabled=false}
-$('download').onclick=()=>{const esc=s=>'"'+String(s).replace(/"/g,'""').replace(/^[=+@-]/,"'$&")+'"';const csv=['Check,Status,Details',...results.map(x=>[x.name,x.ok?'PASS':'REVIEW',x.detail].map(esc).join(','))].join('\r\n');let a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv'}));a.download='webaudit.csv';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)};
-</script></html>
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' file:; style-src 'self' file: 'unsafe-inline'; font-src 'self' file:; connect-src 'self'; img-src data:; base-uri 'none'; form-action 'none'">
+<title>WebAudit Studio: SEO and accessibility audits</title>
+<meta name="description" content="Audit a web page or a whole site for SEO, accessibility, page quality and security headers. Runs on your own computer.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230b4a45'/%3E%3Cpath d='M8 17l5 5L24 10' fill='none' stroke='%23fff' stroke-width='4'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="css/app.css">
+</head>
+<body>
+<header class="slab"><div class="wrap">
+  <div class="brand">WebAudit Studio <span>Runs on your computer</span></div>
+  <h1 id="headline">Which page should we check?</h1>
+  <form id="form" class="address"><input id="url" type="text" inputmode="url" autocomplete="url" spellcheck="false" aria-label="Page address" placeholder="example.com"><button id="run" type="submit">Run audit</button></form>
+  <div class="options" id="options">
+    <label>Pages <select id="max"><option>1</option><option>5</option><option>10</option><option>25</option><option>50</option></select></label>
+    <label><input type="checkbox" id="links"> Check links</label>
+    <label id="render-label"><input type="checkbox" id="render"> Open in Chromium and test contrast</label>
+    <button class="text" id="toggle-paste" type="button" aria-expanded="false" aria-controls="paste">Audit HTML source instead</button>
+  </div>
+  <p class="offline" id="offline" hidden>Live audits need the local server. Run <code>npm install</code> and <code>npm start</code> in the project folder, then open the address it prints. You can audit HTML source here without it.</p>
+</div></header>
+<main class="wrap">
+  <section class="paste" id="paste" hidden>
+    <label for="source">HTML source</label>
+    <textarea id="source" spellcheck="false" placeholder="Paste the source here, or drop an .html file"></textarea>
+    <div class="row"><button id="run-source" type="button">Audit source</button><button id="choose" type="button">Choose file</button><button id="sample" type="button">Load a sample with mistakes</button><input id="file" type="file" accept=".html,.htm,text/html" hidden></div>
+  </section>
+  <div id="status" role="status"></div>
+  <section class="intro" id="intro">
+    <h2>What gets checked</h2>
+    <p id="intro-rules"></p>
+    <p>A finding shows the markup that caused it and how to fix it. Automated checks catch only part of all accessibility problems, so test important pages with a keyboard and a screen reader as well.</p>
+  </section>
+  <section class="report" id="report" hidden aria-label="Audit report">
+    <div class="rail">
+      <div class="score"><b id="score"></b><span>of 100</span></div>
+      <p class="delta" id="delta"></p>
+      <ul class="cats" id="cats"></ul>
+      <div id="pages-box" hidden><h2><label for="pages">Audited pages</label></h2><select id="pages"></select></div>
+      <h2>Save report</h2>
+      <div class="row" id="exports"><button type="button" data-format="html">HTML</button><button type="button" data-format="pdf">PDF</button><button type="button" data-format="csv">CSV</button><button type="button" data-format="md">Markdown</button><button type="button" data-format="json">JSON</button></div>
+    </div>
+    <div>
+      <div id="site" class="site" hidden></div>
+      <div class="head"><h2 id="page-title"></h2></div><p id="page-meta"></p>
+      <div class="tabs" id="tabs" role="group" aria-label="Filter findings by status"></div>
+      <div id="findings"></div>
+    </div>
+  </section>
+  <footer>Not a WCAG conformance statement, a Lighthouse result or a ranking forecast. Audit only sites you are allowed to test.</footer>
+</main>
+<script src="js/engine.js"></script><script src="js/report.js"></script><script src="js/app.js"></script>
+</body>
+</html>
