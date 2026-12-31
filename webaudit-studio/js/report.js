@@ -31,7 +31,7 @@
   const toJSON = (input) => JSON.stringify(input, null, 2);
 
   function toMarkdown(input) {
-    const cell = (s) => String(s || '').replace(/\|/g, '\\|').replace(/</g, '&lt;').replace(/\s+/g, ' ');
+    const cell = (s) => String(s || '').replace(/[\\|]/g, '\\$&').replace(/</g, '&lt;').replace(/\s+/g, ' ');
     const out = ['# Website audit', ''];
     for (const r of pages(input)) {
       out.push(`## ${name(r)}`, '', `Score **${show(r.score)}** of 100. ${r.counts.fail} to fix, ${r.counts.warn} to review, ${r.counts.pass} passed. ${r.date.slice(0, 10)}, WebAudit Studio ${r.version}, ${r.mode} audit.`, '');

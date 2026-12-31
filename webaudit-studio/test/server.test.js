@@ -129,3 +129,9 @@ test('page text cannot control the terminal', async () => {
     assert.match(out, /Score/); assert.doesNotMatch(out, /[\u0000-\u0009\u000b-\u001f\u007f-\u009f]/);
   } finally { fs.rmSync(path.dirname(file), { recursive: true }); }
 });
+
+test('page text cannot break a Markdown table', () => {
+  const report = require('../js/report.js'), { auditHtml } = require('../server/audit.js');
+  const r = auditHtml('<title>x</title>'); r.findings[0] = { ...r.findings[0], status: 'fail', detail: 'a \\| b | c' };
+  assert.ok(report.toMarkdown(r).includes('a \\\\\\| b \\| c'));
+});
