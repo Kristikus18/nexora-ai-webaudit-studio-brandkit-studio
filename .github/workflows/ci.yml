@@ -1,0 +1,67 @@
+name: CI
+on: { push: { branches: [main] }, pull_request: {}, workflow_dispatch: {} }
+permissions: { contents: read }
+concurrency: { group: 'ci-${{ github.ref }}', cancel-in-progress: true }
+
+jobs:
+  nexora:
+    name: NEXORA (${{ matrix.os }}, Python ${{ matrix.python }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    defaults: { run: { working-directory: nexora-ai } }
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest]
+        python: ['3.10', '3.14']
+        include:
+          - { os: windows-latest, python: '3.13' }
+          - { os: macos-latest, python: '3.13' }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with: { persist-credentials: false }
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
+        with: { python-version: '${{ matrix.python }}' }
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with: { node-version: 22 }
+      # One test checks our flags against the real CLI. It is signed out, so no model is called.
+      - run: npm install -g @openai/codex@0.180.0
+        if: runner.os == 'Linux'
+      - run: python -m unittest discover -s tests
+      - run: node --test tests/orchestrator.test.js
+      - name: Browser tests
+        if: runner.os == 'Linux'
+        run: |
+          pip install playwright==1.63.0
+          playwright install --with-deps chromium
+          npm install --no-save --prefix "$RUNNER_TEMP" axe-core@4.14.1
+          python tests/e2e.py --axe "$RUNNER_TEMP/node_modules/axe-core/axe.min.js"
+
+  webaudit:
+    name: WebAudit (${{ matrix.os }}, Node ${{ matrix.node }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    defaults: { run: { working-directory: webaudit-studio } }
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest]
+        node: [22, 24]
+        include:
+          - { os: windows-latest, node: 24 }
+          - { os: macos-latest, node: 24 }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with: { persist-credentials: false }
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with: { node-version: '${{ matrix.node }}', cache: npm, cache-dependency-path: webaudit-studio/package-lock.json }
+      - run: npm ci
+      - run: npm audit --audit-level=high
+      - run: npm test
+      - name: Browser tests
+        if: runner.os == 'Linux'
+        run: |
+          # Ubuntu blocks the user namespaces that Chromium's sandbox needs.
+          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+          npx playwright install --with-deps chromium
+          npm run test:e2e
