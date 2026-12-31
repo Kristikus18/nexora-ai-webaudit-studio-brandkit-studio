@@ -14,6 +14,7 @@
 - Session files have a versioned format. Files from 0.1 can be opened
 
 ### Fixed
+- A request over the size limit could end in a dropped connection instead of an error message
 - The page opened under `localhost`, but every request was refused
 - Ollama dropped the start of long prompts without a message, and answers were cut at 1200 tokens
 - An error in one turn ended the whole session

@@ -205,7 +205,10 @@ class LocalServer(unittest.TestCase):
             self.assertEqual(self.call("POST", "/api/generate", {**self.GOOD, **change})[0], 400, change)
         for body in ("[]", "{", "null"):
             self.assertEqual(self.call("POST", "/api/generate", body)[0], 400, body)
-        self.assertEqual(self.call("POST", "/api/generate", {**self.GOOD, "prompt": "x" * 1_100_000})[0], 413)
+
+    def test_large_request_gets_an_answer(self):  # not a reset connection
+        for size in (1_100_000, 8_000_000):
+            self.assertEqual(self.call("POST", "/api/generate", {**self.GOOD, "prompt": "x" * size})[0], 413)
 
     def test_static_files_are_an_allowlist(self):
         code, _, headers = self.call("GET", "/")

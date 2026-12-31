@@ -20,6 +20,7 @@ import providers as p
 ROOT = Path(__file__).resolve().parent
 MAX_BODY = 1_000_000
 MAX_PROMPT = 400_000
+MAX_DISCARD = 20_000_000
 TYPES = {".html": "text/html; charset=utf-8", ".css": "text/css; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".woff2": "font/woff2"}
 FILES = {"/": ROOT / "index.html"}
 for folder in ("css", "js", "fonts"):
@@ -70,6 +71,15 @@ class Handler(BaseHTTPRequestHandler):
 
     do_HEAD = do_GET
 
+    def discard(self, left: int) -> None:
+        """Read a refused body, so that the client gets the answer and not a reset connection."""
+        self.connection.settimeout(5)
+        try:
+            while left > 0 and (chunk := self.rfile.read(min(left, 65536))):
+                left -= len(chunk)
+        except OSError:
+            pass
+
     def do_POST(self):
         if self.headers.get("Host") not in self.server.hosts or self.headers.get("Origin") not in {f"http://{h}" for h in self.server.hosts}:
             return self.reply(403, {"error": "Requests must come from the NEXORA page"})
@@ -81,6 +91,7 @@ class Handler(BaseHTTPRequestHandler):
             return self.reply(411, {"error": "Content-Length required"})
         if not 0 < size <= MAX_BODY:
             self.close_connection = True
+            self.discard(min(size, MAX_DISCARD))
             return self.reply(413, {"error": "Request too large"})
         try:
             data = json.loads(self.rfile.read(size))
