@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' file:; style-src 'self' file: 'unsafe-inline'; font-src 'self' file:; connect-src 'self'; img-src data:; base-uri 'none'; form-action 'none'">
+<title>WebAudit Studio: SEO and accessibility audits</title>
+<meta name="description" content="Audit a web page or a whole site for SEO, accessibility, page quality and security headers. Runs on your own computer.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230b4a45'/%3E%3Cpath d='M8 17l5 5L24 10' fill='none' stroke='%23fff' stroke-width='4'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="css/app.css">
+</head>
+<body>
+<header class="slab"><div class="wrap">
+  <div class="brand">WebAudit Studio <span>Runs on your computer</span></div>
+  <h1 id="headline">Which page should we check?</h1>
+  <form id="form" class="address"><input id="url" type="text" inputmode="url" autocomplete="url" spellcheck="false" aria-label="Page address" placeholder="example.com"><button id="run" type="submit">Run audit</button></form>
+  <div class="options" id="options">
+    <label>Pages <select id="max"><option>1</option><option>5</option><option>10</option><option>25</option><option>50</option></select></label>
+    <label><input type="checkbox" id="links"> Check links</label>
+    <label id="render-label"><input type="checkbox" id="render"> Open in Chromium and test contrast</label>
+    <button class="text" id="toggle-paste" type="button" aria-expanded="false" aria-controls="paste">Audit HTML source instead</button>
+  </div>
+  <p class="offline" id="offline" hidden>Live audits need the local server. Run <code>npm install</code> and <code>npm start</code> in the project folder, then open the address it prints. You can audit HTML source here without it.</p>
+</div></header>
+<main class="wrap">
+  <section class="paste" id="paste" hidden>
+    <label for="source">HTML source</label>
+    <textarea id="source" spellcheck="false" placeholder="Paste the source here, or drop an .html file"></textarea>
+    <div class="row"><button id="run-source" type="button">Audit source</button><button id="choose" type="button">Choose file</button><button id="sample" type="button">Load a sample with mistakes</button><input id="file" type="file" accept=".html,.htm,text/html" hidden></div>
+  </section>
+  <div id="status" role="status"></div>
+  <section class="intro" id="intro">
+    <h2>What gets checked</h2>
+    <p id="intro-rules"></p>
+    <p>A finding shows the markup that caused it and how to fix it. Automated checks catch only part of all accessibility problems, so test important pages with a keyboard and a screen reader as well.</p>
+  </section>
+  <section class="report" id="report" hidden aria-label="Audit report">
+    <div class="rail">
+      <div class="score"><b id="score"></b><span>of 100</span></div>
+      <p class="delta" id="delta"></p>
+      <ul class="cats" id="cats"></ul>
+      <div id="pages-box" hidden><h2><label for="pages">Audited pages</label></h2><select id="pages"></select></div>
+      <h2>Save report</h2>
+      <div class="row" id="exports"><button type="button" data-format="html">HTML</button><button type="button" data-format="pdf">PDF</button><button type="button" data-format="csv">CSV</button><button type="button" data-format="md">Markdown</button><button type="button" data-format="json">JSON</button></div>
+    </div>
+    <div>
+      <div id="site" class="site" hidden></div>
+      <div class="head"><h2 id="page-title"></h2></div><p id="page-meta"></p>
+      <div class="tabs" id="tabs" role="group" aria-label="Filter findings by status"></div>
+      <div id="findings"></div>
+    </div>
+  </section>
+  <footer>Not a WCAG conformance statement, a Lighthouse result or a ranking forecast. Audit only sites you are allowed to test.</footer>
+</main>
+<script src="js/engine.js"></script><script src="js/report.js"></script><script src="js/app.js"></script>
+</body>
+</html>

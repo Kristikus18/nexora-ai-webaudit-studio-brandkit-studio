@@ -1,0 +1,43 @@
+{
+  "name": "webaudit-studio",
+  "version": "0.2.0",
+  "description": "Local SEO, accessibility and security-header audits for a URL, a whole site or an HTML file.",
+  "license": "MIT",
+  "type": "commonjs",
+  "bin": {
+    "webaudit": "bin/webaudit.js"
+  },
+  "main": "js/engine.js",
+  "files": [
+    "bin",
+    "css",
+    "fonts",
+    "js",
+    "server",
+    "index.html"
+  ],
+  "engines": {
+    "node": ">=22.22.2"
+  },
+  "scripts": {
+    "start": "node server/server.js",
+    "test": "node --test test/*.test.js",
+    "test:e2e": "node test/e2e.js"
+  },
+  "keywords": [
+    "seo",
+    "accessibility",
+    "a11y",
+    "wcag",
+    "audit",
+    "crawler",
+    "axe-core"
+  ],
+  "dependencies": {
+    "axe-core": "^4.14.1",
+    "jsdom": "^31.3.0"
+  },
+  "optionalDependencies": {
+    "playwright": "^1.63.0"
+  }
+}
