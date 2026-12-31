@@ -1,6 +1,7 @@
 'use strict';
 /* Optional: load the page in Chromium, then run axe-core on the rendered DOM. */
 const { assertPublicHost, USER_AGENT } = require('./fetch.js');
+const { openGateway } = require('./gateway.js');
 
 function load() {
   try { return require('playwright'); } catch { return null; }
@@ -18,15 +19,29 @@ const SAME = {
 async function render(url, options) {
   const playwright = load();
   if (!playwright) throw new Error('Rendered audits need Playwright: npm install playwright && npx playwright install chromium');
-  const proxy = options.useProxy && (process.env.HTTPS_PROXY || process.env.https_proxy);
-  const browser = await playwright.chromium.launch(proxy ? { proxy: { server: proxy } } : {});
-  const stop = () => browser.close().catch(() => {});
-  options.signal?.addEventListener('abort', stop, { once: true });
+  // Pages are hostile code: they get Chromium's sandbox, and no connection that fetch.js would refuse.
+  const upstream = options.useProxy && (process.env.HTTPS_PROXY || process.env.https_proxy || process.env.HTTP_PROXY || process.env.http_proxy);
+  const gateway = upstream || options.allowPrivate ? null : await openGateway({ permit: options.permit });
+  const server = upstream || gateway?.address;
+  let browser;
+  const stop = async () => { await browser?.close().catch(() => {}); await gateway?.close(); };
   try {
+    browser = await playwright.chromium.launch({
+      chromiumSandbox: !options.noSandbox, args: ['--force-webrtc-ip-handling-policy=disable_non_proxied_udp'],
+      ...(server && { proxy: { server, bypass: '<-loopback>' } }),
+    });
+  } catch (e) {
+    await stop();
+    if (!options.noSandbox && /sandbox/i.test(e.message)) throw new Error('Chromium could not start its sandbox. Run WebAudit as a normal user, or use --no-sandbox in a disposable container');
+    throw e;
+  }
+  try {
+    options.signal?.throwIfAborted();
+    options.signal?.addEventListener('abort', stop, { once: true });
     const context = await browser.newContext({ serviceWorkers: 'block', acceptDownloads: false, bypassCSP: true, extraHTTPHeaders: { 'X-Audit-Client': USER_AGENT } });
     const page = await context.newPage();
-    // Subresources get the same address rules as the page itself.
-    await context.route('**/*', async (route) => {
+    // With an upstream proxy there is no gateway, so at least the requested addresses are checked.
+    if (upstream) await context.route('**/*', async (route) => {
       try { await assertPublicHost(route.request().url(), options); await route.continue(); } catch { await route.abort('blockedbyclient').catch(() => {}); }
     });
     await page.goto(url, { waitUntil: 'load', timeout: 20_000 });

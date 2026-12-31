@@ -18,16 +18,21 @@ const HELP = `webaudit <url | file.html> [options]
   --fail-under <n>    Exit with code 1 if any page scores below n
   --allow-private     Allow localhost and private network addresses
   --use-proxy         Use HTTP_PROXY / HTTPS_PROXY from the environment
+  --no-sandbox        Render without Chromium's sandbox. Only for containers
   --help, --version
 
 Exit codes: 0 finished, 1 score below --fail-under, 2 audit could not run`;
 
 const WRITERS = { '.html': report.toHTML, '.md': report.toMarkdown, '.csv': report.toCSV, '.json': report.toJSON };
 
+// Page text may hold escape sequences that would control the terminal.
+const plain = (s) => String(s).replace(/[\u0000-\u0009\u000b-\u001f\u007f-\u009f]/g, ' ');
+const print = (s) => console.log(plain(s));
+
 async function main() {
   const { values: o, positionals } = parseArgs({ allowPositionals: true, options: {
     pages: { type: 'string', default: '1' }, links: { type: 'boolean' }, render: { type: 'boolean' }, out: { type: 'string', multiple: true, default: [] }, baseline: { type: 'string' },
-    'fail-under': { type: 'string' }, 'allow-private': { type: 'boolean' }, 'use-proxy': { type: 'boolean' }, help: { type: 'boolean' }, version: { type: 'boolean' } } });
+    'fail-under': { type: 'string' }, 'allow-private': { type: 'boolean' }, 'use-proxy': { type: 'boolean' }, 'no-sandbox': { type: 'boolean' }, help: { type: 'boolean' }, version: { type: 'boolean' } } });
   if (o.version) return console.log(engine.VERSION);
   if (o.help || positionals.length !== 1) { console.log(HELP); if (!o.help) process.exitCode = 2; return; }
   for (const f of o.out) if (!WRITERS[path.extname(f)]) throw new Error(`Unknown report format: ${f}`);
@@ -38,9 +43,9 @@ async function main() {
   const target = positionals[0];
   let reports;
   if (/^https?:\/\//i.test(target)) {
-    ({ reports } = await auditUrl(target, { maxPages: o.pages, checkLinks: o.links, render: o.render, allowPrivate: o['allow-private'], useProxy: o['use-proxy'] }, (e) => {
+    ({ reports } = await auditUrl(target, { maxPages: o.pages, checkLinks: o.links, render: o.render, allowPrivate: o['allow-private'], useProxy: o['use-proxy'], noSandbox: o['no-sandbox'] }, (e) => {
       if (e.type === 'progress') process.stderr.write(`Auditing ${e.url}\n`);
-      if (e.type === 'skipped') process.stderr.write(`Skipped ${e.url}: ${e.reason}\n`);
+      if (e.type === 'skipped') process.stderr.write(plain(`Skipped ${e.url}: ${e.reason}`) + '\n');
     }));
   } else {
     if (o.render || o.links || Number(o.pages) > 1) throw new Error('--render, --links and --pages need a URL');
@@ -48,13 +53,13 @@ async function main() {
   }
 
   for (const r of reports) {
-    console.log(`\n${r.url || target}\nScore ${r.score}/100   ${Object.entries(engine.CATEGORIES).map(([k, n]) => `${n} ${r.categories[k] ?? 'n/a'}`).join('   ')}`);
-    for (const f of report.sort(r.findings)) if (f.status === 'fail' || f.status === 'warn') console.log(`  ${report.LABEL[f.status].padEnd(7)}${f.severity.padEnd(9)}${f.title}: ${f.detail}`);
-    (r.notes || []).forEach((n) => console.log('  Note   ' + n));
+    print(`\n${r.url || target}\nScore ${r.score}/100   ${Object.entries(engine.CATEGORIES).map(([k, n]) => `${n} ${r.categories[k] ?? 'n/a'}`).join('   ')}`);
+    for (const f of report.sort(r.findings)) if (f.status === 'fail' || f.status === 'warn') print(`  ${report.LABEL[f.status].padEnd(7)}${f.severity.padEnd(9)}${f.title}: ${f.detail}`);
+    (r.notes || []).forEach((n) => print('  Note   ' + n));
     const before = baseline && baseline.find((b) => b.url === r.url);
-    if (before) { const d = engine.compare(before, r); console.log(`  Since ${before.date.slice(0, 10)}: score ${d.scoreDelta >= 0 ? '+' : ''}${d.scoreDelta}, improved: ${d.fixed.map((f) => f.title).join(', ') || 'none'}, worse: ${d.regressed.map((f) => f.title).join(', ') || 'none'}`); }
+    if (before) { const d = engine.compare(before, r); print(`  Since ${before.date.slice(0, 10)}: score ${d.scoreDelta >= 0 ? '+' : ''}${d.scoreDelta}, improved: ${d.fixed.map((f) => f.title).join(', ') || 'none'}, worse: ${d.regressed.map((f) => f.title).join(', ') || 'none'}`); }
   }
   for (const f of o.out) { fs.writeFileSync(f, WRITERS[path.extname(f)](reports.length === 1 ? reports[0] : reports)); console.log(`\nSaved ${f}`); }
   if (limit !== null && reports.some((r) => r.score < limit)) { console.error(`\nBelow the required score of ${limit}`); process.exitCode = 1; }
 }
-main().catch((e) => { console.error('webaudit: ' + e.message); process.exitCode = 2; });
+main().catch((e) => { console.error(plain('webaudit: ' + e.message)); process.exitCode = 2; });

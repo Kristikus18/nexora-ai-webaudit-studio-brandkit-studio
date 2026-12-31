@@ -41,7 +41,7 @@ function createServer(settings = {}) {
     res.writeHead(200, { ...HEADERS, 'Content-Type': 'application/x-ndjson' });
     const send = (e) => { if (!res.destroyed) res.write(JSON.stringify(e) + '\n'); };
     try {
-      const { skipped } = await auditUrl(body.url, { maxPages: body.maxPages, checkLinks: body.checkLinks === true, render: body.render === true, allowPrivate: settings.allowPrivate, useProxy: settings.useProxy, signal: abort.signal }, send);
+      const { skipped } = await auditUrl(body.url, { maxPages: body.maxPages, checkLinks: body.checkLinks === true, render: body.render === true, allowPrivate: settings.allowPrivate, useProxy: settings.useProxy, noSandbox: settings.noSandbox, signal: abort.signal }, send);
       send({ type: 'done', skipped: skipped.length });
     } catch (e) { send({ type: 'error', error: e.message }); } finally { running--; res.end(); }
   });
@@ -49,8 +49,8 @@ function createServer(settings = {}) {
 }
 
 if (require.main === module) {
-  const { values } = require('node:util').parseArgs({ options: { port: { type: 'string', default: '8766' }, 'allow-private': { type: 'boolean' }, 'use-proxy': { type: 'boolean' } } });
-  createServer({ allowPrivate: values['allow-private'], useProxy: values['use-proxy'] }).listen(Number(values.port), '127.0.0.1', function () {
+  const { values } = require('node:util').parseArgs({ options: { port: { type: 'string', default: '8766' }, 'allow-private': { type: 'boolean' }, 'use-proxy': { type: 'boolean' }, 'no-sandbox': { type: 'boolean' } } });
+  createServer({ allowPrivate: values['allow-private'], useProxy: values['use-proxy'], noSandbox: values['no-sandbox'] }).listen(Number(values.port), '127.0.0.1', function () {
     console.log(`WebAudit Studio: http://127.0.0.1:${this.address().port}`);
     if (values['allow-private']) console.log('Private addresses can be audited in this session.');
   });

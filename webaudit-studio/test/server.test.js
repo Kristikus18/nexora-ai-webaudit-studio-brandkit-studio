@@ -9,6 +9,7 @@ const { fetchUrl, checkUrl, isPrivateAddress, decode } = require('../server/fetc
 const { parseRobots, check } = require('../server/robots.js');
 const { auditUrl } = require('../server/audit.js');
 const { createServer } = require('../server/server.js');
+const { openGateway } = require('../server/gateway.js');
 const { site, listen } = require('./site.js');
 
 const local = { allowPrivate: true, delay: 0 };
@@ -96,4 +97,35 @@ test('CLI writes reports, compares and sets exit codes', async () => {
     const b = await run(base + '/about', '--allow-private', '--baseline', json); assert.equal(b.code, 0); assert.match(b.out, /score \+0/);
     assert.equal((await run('http://127.0.0.1/')).code, 2); assert.equal((await run('x.html', '--fail-under', 'abc')).code, 2);
   } finally { fs.rmSync(dir, { recursive: true }); }
+});
+
+test('the rendering gateway refuses private targets and passes permitted ones', async () => {
+  const at = new URL(base), gate = await openGateway({ permit: (h, p) => h === at.hostname && p === Number(at.port) });
+  const proxy = new URL(gate.address);
+  const plain = (path) => new Promise((ok, no) => http.get({ host: proxy.hostname, port: proxy.port, path }, (r) => { r.resume(); r.on('end', () => ok(r.statusCode)); }).on('error', no));
+  const tunnel = (path) => new Promise((ok, no) => { const q = http.request({ host: proxy.hostname, port: proxy.port, method: 'CONNECT', path }); q.on('connect', (r, sock) => { sock.destroy(); ok(r.statusCode); }); q.on('error', no); q.end(); });
+  const lookup = dns.lookup;
+  try {
+    assert.equal(await plain(base + '/about'), 200); assert.equal(await tunnel(at.host), 200);
+    for (const u of ['http://127.0.0.1:80/', 'http://169.254.169.254/latest/meta-data/', 'http://[::1]/', 'http://localhost/', 'http://example.com:22/', '/about']) assert.equal(await plain(u), 403, u);
+    for (const h of ['127.0.0.1:443', '10.0.0.1:443', '[::1]:443', 'router.local:443', 'example.com:25', 'nonsense:x']) assert.equal(await tunnel(h), 403, h);
+    dns.lookup = (h, o, cb) => cb(null, [{ address: '127.0.0.1', family: 4 }]); // a public name that points inside
+    assert.equal(await plain('http://rebind.example/'), 502);
+    await assert.rejects(tunnel('rebind.example:443'));
+  } finally { dns.lookup = lookup; await gate.close(); }
+});
+
+test('--use-proxy without a proxy is refused instead of skipping the checks', async () => {
+  const names = ['HTTPS_PROXY', 'https_proxy', 'HTTP_PROXY', 'http_proxy'], saved = names.map((n) => process.env[n]);
+  names.forEach((n) => delete process.env[n]);
+  try { await assert.rejects(fetchUrl('http://example.com/', { useProxy: true }), { code: 'PROXY' }); } finally { names.forEach((n, i) => { if (saved[i] !== undefined) process.env[n] = saved[i]; }); }
+});
+
+test('page text cannot control the terminal', async () => {
+  const file = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'webaudit-')), 'x.html');
+  fs.writeFileSync(file, '<title>\u001b]0;owned\u0007\u001b[2J</title><html lang="\u001b[31mzz">');
+  try {
+    const out = await new Promise((ok) => execFile(process.execPath, [path.join(__dirname, '../bin/webaudit.js'), file], (e, a, b) => ok(a + b)));
+    assert.match(out, /Score/); assert.doesNotMatch(out, /[\u0000-\u0009\u000b-\u001f\u007f-\u009f]/);
+  } finally { fs.rmSync(path.dirname(file), { recursive: true }); }
 });

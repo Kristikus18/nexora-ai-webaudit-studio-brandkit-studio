@@ -59,7 +59,7 @@ function linksOf(doc, base) {
  * onEvent receives {type: 'progress' | 'report' | 'skipped', ...}.
  */
 async function auditUrl(start, opts = {}, onEvent = () => {}) {
-  const options = { allowPrivate: !!opts.allowPrivate, useProxy: !!opts.useProxy, signal: opts.signal };
+  const options = { allowPrivate: !!opts.allowPrivate, useProxy: !!opts.useProxy, noSandbox: !!opts.noSandbox, permit: opts.permit, signal: opts.signal };
   const maxPages = Math.min(Math.max(Number(opts.maxPages) || 1, 1), MAX_PAGES);
   const first = checkUrl(start, options);
   const queue = [first.href], seen = new Set(queue), done = new Set(), cache = new Map(), reports = [], skipped = [];

@@ -65,6 +65,11 @@ async function assertPublicHost(value, options) {
   if (!net.isIP(host)) await new Promise((ok, no) => safeLookup(host, { all: true }, (e) => (e ? no(e) : ok())));
 }
 
+/** Without a proxy, --use-proxy would connect directly and skip the address checks. */
+function assertProxy() {
+  if (!['HTTPS_PROXY', 'https_proxy', 'HTTP_PROXY', 'http_proxy'].some((k) => process.env[k])) throw new FetchError('PROXY', '--use-proxy needs HTTP_PROXY or HTTPS_PROXY in the environment');
+}
+
 function requestOnce(url, { method = 'GET', allowPrivate, useProxy, signal, maxBytes = LIMITS.bytes, headers }) {
   return new Promise((resolve, reject) => {
     const mod = url.protocol === 'https:' ? https : http;
@@ -102,6 +107,7 @@ const readable = (e, url) => {
 };
 
 async function fetchUrl(value, options = {}) {
+  if (options.useProxy) assertProxy();
   const started = performance.now();
   const timeout = AbortSignal.timeout(options.timeout || LIMITS.timeout);
   const signal = options.signal ? AbortSignal.any([timeout, options.signal]) : timeout;
@@ -127,4 +133,4 @@ function decode(body, contentType) {
   try { return new TextDecoder(pick ? pick[1] : 'utf-8').decode(body); } catch { return new TextDecoder().decode(body); }
 }
 
-module.exports = { fetchUrl, checkUrl, assertPublicHost, isPrivateAddress, decode, FetchError, USER_AGENT };
+module.exports = { fetchUrl, checkUrl, safeLookup, assertPublicHost, isPrivateAddress, decode, FetchError, USER_AGENT };

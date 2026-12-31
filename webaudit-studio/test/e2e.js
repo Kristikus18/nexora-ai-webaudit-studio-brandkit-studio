@@ -5,9 +5,12 @@ const fs = require('node:fs'), path = require('node:path');
 const { pathToFileURL } = require('node:url');
 const { JSDOM } = require('jsdom');
 const { chromium } = require('playwright');
+const noSandbox = process.getuid?.() === 0; // Chromium's sandbox refuses to run as root
 const engine = require('../js/engine.js');
 const { createServer } = require('../server/server.js');
 const { auditUrl } = require('../server/audit.js');
+const { render } = require('../server/render.js');
+const http = require('node:http');
 const { site, listen } = require('./site.js');
 const shots = process.argv.includes('--shots');
 const ROOT = path.join(__dirname, '..');
@@ -70,11 +73,25 @@ const ROOT = path.join(__dirname, '..');
       assert.deepEqual(strip(inBrowser), strip(engine.audit(new JSDOM(html).window.document, { bytes: 1 })));
     });
     await step('rendered audit sees client-side content and measures contrast', async () => {
-      const o = { allowPrivate: true, delay: 0 };
+      const o = { allowPrivate: true, delay: 0, noSandbox };
       const find = (r, id) => r.findings.find((f) => f.id === id);
       const [src] = (await auditUrl(base + '/spa', o)).reports, [dom] = (await auditUrl(base + '/spa', { ...o, render: true })).reports;
       assert.equal(find(src, 'img-alt').status, 'na'); assert.equal(find(dom, 'img-alt').status, 'fail');
       const [home] = (await auditUrl(base + '/', { ...o, render: true })).reports; assert.equal(find(home, 'axe-color-contrast').status, 'fail'); assert.deepEqual(home.notes, []);
+    });
+    await step('a rendered page cannot reach the local network', async () => {
+      const hits = [], inside = http.createServer((q, r) => { hits.push(q.url); r.end('x'); }), at = new URL(await listen(inside));
+      const outside = http.createServer((q, r) => {
+        if (q.url === '/redirect') { r.writeHead(302, { Location: at.origin + '/redirected' }); return r.end(); }
+        r.setHeader('Content-Type', 'text/html');
+        r.end(`<!doctype html><title>Hostile</title><img src="${at.origin}/direct"><img src="/redirect"><iframe src="/redirect"></iframe><script>new WebSocket("ws://${at.host}/socket")</script>`);
+      }), from = new URL(await listen(outside));
+      try {
+        const page = await render(from.href, { noSandbox, permit: (h, p) => h === from.hostname && p === Number(from.port) });
+        assert.match(page.html, /Hostile/); assert.deepEqual(hits, []);
+        await render(from.href, { noSandbox, allowPrivate: true }); // the same page does reach it when the user allows that
+        for (const p of ['/direct', '/redirected', '/socket']) assert.ok(hits.includes(p), p);
+      } finally { for (const x of [inside, outside]) { x.closeAllConnections(); x.close(); } }
     });
     assert.deepEqual(errors, []);
     console.log('All browser tests passed');
